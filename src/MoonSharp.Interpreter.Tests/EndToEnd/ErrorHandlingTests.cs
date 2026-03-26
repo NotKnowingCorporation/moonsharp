@@ -150,7 +150,13 @@ return a()
 			}
 			catch (Exception e)
 			{
-				Assert.IsTrue(e.StackTrace.Contains("MoonSharp.Interpreter.Tests.EndToEnd.ErrorHandlingTests.MethodWithError()"), "Exception should contain c# error line");
+				Assert.IsNotNull(e.InnerException);
+				if (!e.InnerException.StackTrace.Contains("MoonSharp.Interpreter.Tests.EndToEnd.ErrorHandlingTests.MethodWithError()"))
+				{
+					throw;
+				}
+				Console.Out.WriteLine(e.StackTrace);
+				Assert.Pass("Exception contains original c# error line");
 			}
 		}
 
@@ -167,11 +173,14 @@ return a()
 		{
 			string luaScript = 
 				@"
+	local v1 = 1
+	local v2 = 2
 	objectWithMethod.MethodWithError();
 ";
-			Script script = new Script(CoreModules.None);
 			
+			Script script = new Script(CoreModules.None);
 			UserData.RegisterType<ClassWithMember>();
+			
 
 			script.Globals["objectWithMethod"] = new ClassWithMember();
 
@@ -179,11 +188,25 @@ return a()
 			{
 				script.DoString(luaScript);
 			}
-			catch (Exception e)
+			catch (ScriptRuntimeException e)
 			{
-				Assert.IsTrue(e.StackTrace.Contains("MoonSharp.Interpreter.Tests.EndToEnd.ErrorHandlingTests.ClassWithMember.MethodWithError() "), "Exception should contain c# error line");
+				if (!e.DecoratedMessage.Contains("chunk_0:(4,33-35)"))
+				{
+					throw;
+				}
+				
+				Assert.IsNotNull(e.InnerException);
+				
+				if (!e.InnerException.StackTrace.Contains("MoonSharp.Interpreter.Tests.EndToEnd.ErrorHandlingTests.ClassWithMember.MethodWithError()"))
+				{
+					throw;
+				}
+				
+				Console.Out.WriteLine(e.DecoratedMessage);
+				Console.Out.WriteLine(e);
+				
+				Assert.Pass("Exception contains original c# error line");
 			}
 		}
-
 	}
 }
